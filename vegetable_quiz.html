@@ -37,17 +37,10 @@
   .choice.wrong { background: #ffd2d2; border-color: #d23b3b; }
   .choice:disabled { cursor: default; }
 
-  /* 고급: 직접 쓰기 */
-  .typing { width: 100%; margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .typing .row { display: flex; gap: 12px; width: 100%; max-width: 760px; }
-  .typing input {
-    flex: 1; min-width: 0; font-family: inherit; font-size: clamp(28px, 4vw, 42px); font-weight: 700; text-align: center;
-    padding: 12px; border-radius: 16px; border: 4px solid #b9d3a8; outline: none; background: #fff;
-  }
-  .typing input:focus { border-color: #3f7d3a; }
-  .typing input.right { background: #c8f0c0; border-color: #2e9b2a; }
-  .typing input.wrong { background: #ffd2d2; border-color: #d23b3b; }
-  .hint { font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; letter-spacing: 10px; color: #8a6d1f; min-height: 1.2em; }
+  /* 고급: 말로 대답 → 정답 보기 */
+  .typing { width: 100%; margin-top: 22px; display: flex; justify-content: center; }
+  .feedback.reveal { color: #1f2a1a; font-size: clamp(40px, 6vw, 64px); }
+  .feedback.reveal b { color: #c0791b; }
 
   .tools { display: flex; gap: 12px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
   .feedback { min-height: 60px; margin-top: 10px; font-size: clamp(28px, 4vw, 42px); font-weight: 800;
@@ -61,6 +54,7 @@
   .btn.light { background: #e3eedb; color: #1f2a1a; }
   .btn.gray { background: #d9dde3; color: #333; }
   .btn.yellow { background: #f6df8b; color: #4a3b00; }
+  .btn.big { font-size: clamp(28px, 4vw, 38px); padding: 14px 48px; }
   .btn:disabled { opacity: .4; cursor: default; }
 
   .center { text-align: center; margin-top: 3vh; width: 100%; }
@@ -110,7 +104,7 @@
       </button>
       <button class="level adv" data-level="hard">
         <div class="big">🌳 고급</div>
-        <div class="sm">보기 없이 이름을 직접 쓰기<br>(💡 힌트를 쓸 수 있어요)</div>
+        <div class="sm">보기 없이 말로 대답하기<br>(선생님이 👀 정답 보기로 확인)</div>
       </button>
     </div>
     <p>문제 수</p>
@@ -130,16 +124,11 @@
     <div class="choices" id="choices"></div>
 
     <div class="typing hidden" id="typing">
-      <div class="hint" id="hint"></div>
-      <div class="row">
-        <input id="answer" type="text" autocomplete="off" placeholder="채소 이름을 써 보세요">
-        <button class="btn" id="checkBtn">확인</button>
-      </div>
+      <button class="btn yellow big" id="revealBtn">👀 정답 보기</button>
     </div>
 
     <div class="feedback" id="feedback"></div>
     <div class="tools" id="tools">
-      <button class="btn yellow hidden" id="hintBtn">💡 힌트</button>
       <button class="btn gray" id="skipBtn">⏭ 건너뛰기</button>
     </div>
   </section>
@@ -156,7 +145,7 @@
   </section>
 </main>
 
-<footer>사진 출처: Wikimedia Commons (CC 라이선스) · 사진을 불러오려면 인터넷 연결이 필요해요 · 쉬움: 키보드 1~4로 고르기 · Enter 다음 문제</footer>
+<footer>사진 출처: Wikimedia Commons (CC 라이선스) · 사진을 불러오려면 인터넷 연결이 필요해요 · 쉬움: 키보드 1~4로 고르기 · 고급: Space 정답 보기 · Enter 다음 문제</footer>
 
 <script>
 const FP = n => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(n) + '?width=800';
@@ -217,7 +206,7 @@ const VEG = [
 
 const $ = id => document.getElementById(id);
 let level = 'easy', count = 30;
-let order = [], idx = 0, score = 0, answered = false, wrong = [], skipped = [], hintStep = 0;
+let order = [], idx = 0, score = 0, seen = 0, answered = false, wrong = [], skipped = [];
 
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const norm = s => s.replace(/\s+/g, '').trim();
@@ -238,22 +227,21 @@ document.querySelectorAll('.counts button').forEach(b => b.onclick = () => {
 });
 
 function begin(list) {
-  order = list; idx = 0; score = 0; wrong = []; skipped = [];
+  order = list; idx = 0; score = 0; seen = 0; wrong = []; skipped = [];
   // 이번 판 사진 미리 불러오기
   order.forEach(v => { const i = new Image(); i.src = v.src; });
   const easy = level === 'easy';
   $('choices').classList.toggle('hidden', !easy);
   $('typing').classList.toggle('hidden', easy);
-  $('hintBtn').classList.toggle('hidden', easy);
   show('quiz'); render();
 }
 
 function updateStatus() {
-  $('status').textContent = `${level === 'easy' ? '🌱 쉬움' : '🌳 고급'} · ${idx + 1} / ${order.length} · ⭐ ${score}`;
+  $('status').textContent = level === 'easy' ? `🌱 쉬움 · ${idx + 1} / ${order.length} · ⭐ ${score}` : `🌳 고급 · ${idx + 1} / ${order.length}`;
 }
 
 function render() {
-  answered = false; hintStep = 0;
+  answered = false;
   const q = order[idx];
   updateStatus();
   const photo = $('photo');
@@ -265,7 +253,7 @@ function render() {
   photo.appendChild(img);
 
   $('feedback').className = 'feedback'; $('feedback').innerHTML = '';
-  $('skipBtn').disabled = false; $('hintBtn').disabled = false;
+  $('skipBtn').disabled = false;
 
   if (level === 'easy') {
     const pool = VEG.filter(v => v.name !== q.name && (!q.group || v.group !== q.group));
@@ -280,10 +268,7 @@ function render() {
       box.appendChild(b);
     });
   } else {
-    const inp = $('answer');
-    inp.value = ''; inp.className = ''; inp.disabled = false; $('checkBtn').disabled = false;
-    $('hint').textContent = '';
-    setTimeout(() => inp.focus(), 50);
+    $('revealBtn').disabled = false;
   }
 }
 
@@ -292,7 +277,7 @@ function addNextButton() {
   const next = document.createElement('button');
   next.className = 'btn'; next.textContent = idx + 1 < order.length ? '다음 문제 ▶' : '결과 보기 ▶';
   next.onclick = nextQ; fb.appendChild(next);
-  $('skipBtn').disabled = true; $('hintBtn').disabled = true;
+  $('skipBtn').disabled = true; $('revealBtn').disabled = true;
   setTimeout(() => next.focus(), 50);
 }
 
@@ -311,30 +296,13 @@ function chooseEasy(btn) {
   updateStatus(); addNextButton();
 }
 
-function checkTyped() {
+function reveal() {
   if (answered) return;
-  const q = order[idx];
-  const inp = $('answer');
-  const v = norm(inp.value);
-  if (!v) { inp.focus(); return; }
   answered = true;
-  const ok = [q.name, ...q.alias].some(a => norm(a) === v);
-  inp.disabled = true; $('checkBtn').disabled = true;
   const fb = $('feedback');
-  $('hint').textContent = '';
-  if (ok) { score++; inp.className = 'right'; fb.className = 'feedback ok'; fb.innerHTML = `⭕ 정답이에요! 「${q.name}」`; }
-  else { inp.className = 'wrong'; wrong.push(q); fb.className = 'feedback no'; fb.innerHTML = `❌ 정답은 「${q.name}」`; }
-  updateStatus(); addNextButton();
-}
-
-function showHint() {
-  if (answered) return;
-  const name = order[idx].name;
-  hintStep = Math.min(hintStep + 1, name.length);
-  // 1번: 글자 수 + 첫 글자 · 누를 때마다 한 글자씩 더 보여 줌 (마지막 글자는 안 보여 줌)
-  const shown = Math.min(hintStep, Math.max(1, name.length - 1));
-  $('hint').textContent = [...name].map((c, i) => i < shown ? c : '○').join('');
-  $('answer').focus();
+  fb.className = 'feedback reveal'; fb.innerHTML = `정답은 <b>「${order[idx].name}」</b>`;
+  seen++;
+  addNextButton();
 }
 
 function skip() {
@@ -343,7 +311,6 @@ function skip() {
   const q = order[idx];
   skipped.push(q);
   [...$('choices').children].forEach(b => b.disabled = true);
-  $('answer').disabled = true; $('checkBtn').disabled = true; $('hint').textContent = '';
   const fb = $('feedback');
   fb.className = 'feedback skip'; fb.innerHTML = `⏭ 건너뛰었어요 · 정답은 「${q.name}」`;
   addNextButton();
@@ -359,9 +326,15 @@ function finish() {
   show('result');
   $('status').textContent = '';
   const total = order.length;
-  $('finalScore').textContent = `${score} / ${total}`;
-  $('resultTitle').textContent = score === total ? '모두 맞혔어요! 🎉' : score >= total * 0.7 ? '참 잘했어요! 👏' : '수고했어요! 💪';
-  $('summary').textContent = `맞힘 ${score} · 틀림 ${wrong.length} · 건너뜀 ${skipped.length}`;
+  if (level === 'easy') {
+    $('finalScore').textContent = `${score} / ${total}`;
+    $('resultTitle').textContent = score === total ? '모두 맞혔어요! 🎉' : score >= total * 0.7 ? '참 잘했어요! 👏' : '수고했어요! 💪';
+    $('summary').textContent = `맞힘 ${score} · 틀림 ${wrong.length} · 건너뜀 ${skipped.length}`;
+  } else {
+    $('finalScore').textContent = `${total}문제 끝!`;
+    $('resultTitle').textContent = '수고했어요! 👏';
+    $('summary').textContent = `정답 확인 ${seen} · 건너뜀 ${skipped.length}`;
+  }
   const again = [...wrong, ...skipped];
   const m = $('missed'); m.innerHTML = '';
   $('missedTitle').textContent = again.length ? '다시 한 번 볼까요?' : '';
@@ -373,18 +346,18 @@ function finish() {
     m.appendChild(d);
   }
   $('retryBtn').classList.toggle('hidden', !again.length);
+  $('retryBtn').textContent = level === 'easy' ? '틀린 문제만 다시 ▶' : '건너뛴 문제만 다시 ▶';
 }
 
 $('startBtn').onclick = () => begin(shuffle(VEG).slice(0, Math.min(count, VEG.length)));
 $('retryBtn').onclick = () => begin(shuffle([...wrong, ...skipped]));
 $('againBtn').onclick = () => show('start');
 $('skipBtn').onclick = skip;
-$('hintBtn').onclick = showHint;
-$('checkBtn').onclick = checkTyped;
-$('answer').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); checkTyped(); } });
+$('revealBtn').onclick = reveal;
 document.addEventListener('keydown', e => {
   if ($('quiz').classList.contains('hidden') || e.isComposing) return;
   if (level === 'easy' && ['1', '2', '3', '4'].includes(e.key) && !answered) { const b = $('choices').children[+e.key - 1]; if (b) chooseEasy(b); }
+  else if (level === 'hard' && e.key === ' ' && !answered) { e.preventDefault(); reveal(); }
   else if (e.key === 'Enter' && answered && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); nextQ(); }
 });
 </script>
