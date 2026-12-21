@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>채소 사진 퀴즈</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+    background: #f3f7ee; color: #1f2a1a;
+    display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+  }
+  header {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 22px; background: #3f7d3a; color: #fff; font-size: clamp(18px, 2.4vw, 26px); font-weight: 700;
+  }
+  header a { color: #fff; text-decoration: none; font-size: .8em; opacity: .9; }
+  main { flex: 1; width: 100%; max-width: 1100px; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; }
+  .photo {
+    width: 100%; height: 44vh; min-height: 220px; background: #fff; border-radius: 18px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .photo .err { font-size: 24px; color: #999; padding: 20px; text-align: center; }
+
+  /* 쉬움: 사지선다 */
+  .choices { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  .choice {
+    font-family: inherit; font-size: clamp(26px, 4vw, 42px); font-weight: 700; padding: 16px 8px; border-radius: 16px;
+    border: 4px solid #b9d3a8; background: #fff; color: #1f2a1a; cursor: pointer; transition: transform .08s;
+  }
+  .choice:hover:not(:disabled) { transform: scale(1.02); border-color: #3f7d3a; }
+  .choice .num { color: #3f7d3a; margin-right: 10px; }
+  .choice.right { background: #c8f0c0; border-color: #2e9b2a; }
+  .choice.wrong { background: #ffd2d2; border-color: #d23b3b; }
+  .choice:disabled { cursor: default; }
+
+  /* 고급: 직접 쓰기 */
+  .typing { width: 100%; margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .typing .row { display: flex; gap: 12px; width: 100%; max-width: 760px; }
+  .typing input {
+    flex: 1; min-width: 0; font-family: inherit; font-size: clamp(28px, 4vw, 42px); font-weight: 700; text-align: center;
+    padding: 12px; border-radius: 16px; border: 4px solid #b9d3a8; outline: none; background: #fff;
+  }
+  .typing input:focus { border-color: #3f7d3a; }
+  .typing input.right { background: #c8f0c0; border-color: #2e9b2a; }
+  .typing input.wrong { background: #ffd2d2; border-color: #d23b3b; }
+  .hint { font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; letter-spacing: 10px; color: #8a6d1f; min-height: 1.2em; }
+
+  .tools { display: flex; gap: 12px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .feedback { min-height: 60px; margin-top: 10px; font-size: clamp(28px, 4vw, 42px); font-weight: 800;
+              display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap; text-align: center; }
+  .feedback.ok { color: #2e9b2a; } .feedback.no { color: #d23b3b; } .feedback.skip { color: #8a8f99; }
+
+  .btn {
+    font-family: inherit; font-size: clamp(20px, 2.6vw, 28px); font-weight: 700; padding: 10px 28px; border-radius: 40px; border: 0;
+    background: #3f7d3a; color: #fff; cursor: pointer;
+  }
+  .btn.light { background: #e3eedb; color: #1f2a1a; }
+  .btn.gray { background: #d9dde3; color: #333; }
+  .btn.yellow { background: #f6df8b; color: #4a3b00; }
+  .btn:disabled { opacity: .4; cursor: default; }
+
+  .center { text-align: center; margin-top: 3vh; width: 100%; }
+  .center h1 { font-size: clamp(36px, 6vw, 60px); margin: 0 0 8px; }
+  .center p { font-size: clamp(18px, 2.4vw, 26px); margin: 8px 0; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 900px; margin: 18px auto; }
+  .level {
+    font-family: inherit; text-align: center; padding: 22px 14px; border-radius: 22px; cursor: pointer;
+    border: 5px solid #b9d3a8; background: #fff; color: #1f2a1a;
+  }
+  .level .big { font-size: clamp(30px, 4.6vw, 46px); font-weight: 800; }
+  .level .sm { font-size: clamp(16px, 2vw, 21px); color: #5d6875; margin-top: 6px; line-height: 1.4; }
+  .level.sel { border-color: #3f7d3a; background: #e6f4de; }
+  .level.adv.sel { border-color: #c0791b; background: #fff1dc; }
+  .counts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0 20px; }
+  .counts button { font-family: inherit; font-size: 22px; font-weight: 700; padding: 8px 20px; border-radius: 30px;
+                   border: 3px solid #b9d3a8; background: #fff; cursor: pointer; }
+  .counts button.sel { background: #3f7d3a; border-color: #3f7d3a; color: #fff; }
+
+  .score-big { font-size: clamp(60px, 10vw, 96px); font-weight: 800; color: #3f7d3a; margin: 4px 0; }
+  .summary { font-size: clamp(18px, 2.4vw, 26px); }
+  .missed { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 14px 0 24px; }
+  .missed > div { width: 150px; background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.1); font-size: 21px; font-weight: 700; }
+  .missed img { width: 100%; height: 100px; object-fit: contain; }
+  .missed .tag { font-size: 14px; color: #8a8f99; font-weight: 400; }
+  footer { font-size: 12px; color: #889; padding: 6px; text-align: center; }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) { .pick { grid-template-columns: 1fr; } .photo { height: 36vh; } }
+</style>
+</head>
+<body>
+<header>
+  <span>🥕 채소 이름 맞히기</span>
+  <span id="status"></span>
+  <a href="index.html" id="homeLink">🏠 목록</a>
+</header>
+
+<main>
+  <!-- 시작 화면 -->
+  <section id="start" class="center">
+    <h1>🥬 채소 사진 퀴즈 🍅</h1>
+    <p>사진을 보고 채소 이름을 맞혀 보세요!</p>
+    <div class="pick">
+      <button class="level sel" data-level="easy">
+        <div class="big">🌱 쉬움</div>
+        <div class="sm">보기 4개 중에서 고르기</div>
+      </button>
+      <button class="level adv" data-level="hard">
+        <div class="big">🌳 고급</div>
+        <div class="sm">보기 없이 이름을 직접 쓰기<br>(💡 힌트를 쓸 수 있어요)</div>
+      </button>
+    </div>
+    <p>문제 수</p>
+    <div class="counts">
+      <button data-n="10">10문제</button>
+      <button data-n="20">20문제</button>
+      <button data-n="30" class="sel">30문제</button>
+      <button data-n="50">50문제 (전부)</button>
+    </div>
+    <button class="btn" id="startBtn" style="font-size:32px;padding:14px 48px">시작하기 ▶</button>
+  </section>
+
+  <!-- 문제 화면 -->
+  <section id="quiz" class="hidden" style="width:100%;flex-direction:column;align-items:center">
+    <div class="photo" id="photo"></div>
+
+    <div class="choices" id="choices"></div>
+
+    <div class="typing hidden" id="typing">
+      <div class="hint" id="hint"></div>
+      <div class="row">
+        <input id="answer" type="text" autocomplete="off" placeholder="채소 이름을 써 보세요">
+        <button class="btn" id="checkBtn">확인</button>
+      </div>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+    <div class="tools" id="tools">
+      <button class="btn yellow hidden" id="hintBtn">💡 힌트</button>
+      <button class="btn gray" id="skipBtn">⏭ 건너뛰기</button>
+    </div>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section id="result" class="center hidden">
+    <h1 id="resultTitle">참 잘했어요! 👏</h1>
+    <div class="score-big" id="finalScore"></div>
+    <div class="summary" id="summary"></div>
+    <p id="missedTitle" style="margin-top:18px"></p>
+    <div class="missed" id="missed"></div>
+    <button class="btn" id="retryBtn">틀린 문제만 다시 ▶</button>
+    <button class="btn light" id="againBtn">처음으로</button>
+  </section>
+</main>
+
+<footer>사진 출처: Wikimedia Commons (CC 라이선스) · 사진을 불러오려면 인터넷 연결이 필요해요 · 쉬움: 키보드 1~4로 고르기 · Enter 다음 문제</footer>
+
+<script>
+const FP = n => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(n) + '?width=800';
+// [이름, 사진 파일, 헷갈림 그룹(쉬움 모드에서 같은 그룹끼리는 보기로 안 섞음), 고급 모드에서 함께 정답으로 인정할 이름]
+const VEG = [
+  ['당근', 'Vegetable-Carrot-Bundle-wStalks.jpg', '', []],
+  ['감자', 'Patates.jpg', '', []],
+  ['고구마', 'Ipomoea_batatas_006.JPG', '', []],
+  ['양파', 'Onions.jpg', '', []],
+  ['마늘', 'Garlic Bulbs (Unsplash).jpg', '', []],
+  ['대파', 'Welsh onion (20240619).jpg', 'pa', ['파']],
+  ['오이', 'Kurkkuja.jpg', 'cuke', []],
+  ['애호박', 'CSA-Striped-Zucchini.jpg', 'cuke', ['주키니', '돼지호박']],
+  ['호박', 'FrenchMarketPumpkinsB.jpg', 'pumpkin', ['늙은호박']],
+  ['가지', 'Solanum_melongena_24_08_2012_(1).JPG', '', []],
+  ['토마토', 'Tomato_je.jpg', 'tomato', []],
+  ['배추', 'Napa_cabbages.png', 'baechu', []],
+  ['양배추', 'Cabbage_and_cross_section_on_white.jpg', 'cabbage', []],
+  ['브로콜리', 'Broccoli_and_cross_section_edit.jpg', 'brocc', []],
+  ['시금치', 'Spinach leaves.jpg', 'leaf', []],
+  ['상추', "Lactuca sativa 'Ashbrook'.jpg", 'leaf', []],
+  ['무', 'Daikon.Japan.jpg', 'radish', []],
+  ['고추', 'Madame_Jeanette_and_other_chillies.jpg', 'pepper', ['풋고추', '청양고추']],
+  ['파프리카', 'Green-Yellow-Red-Pepper-2009.jpg', 'pepper', ['피망']],
+  ['옥수수', 'Raw Sweet Corn.jpg', '', []],
+  ['콩나물', 'Kongnamul_(soybean_sprout)_2.jpg', 'sprout', []],
+  ['표고버섯', 'Shiitakegrowing.jpg', 'mush', ['표고']],
+  ['생강', 'Ginger Root.jpg', '', []],
+  ['깻잎', 'Perilla_frutescens_frutescens_732814283.jpg', 'leaf', ['들깻잎']],
+  ['콜리플라워', 'Chou-fleur_02.jpg', 'brocc', ['꽃양배추']],
+  ['아스파라거스', 'Asparagus-Bundle.jpg', '', []],
+  ['완두콩', 'Doperwt_rijserwt_peulen_Pisum_sativum.jpg', 'bean', ['완두']],
+  ['비트', 'Detroitdarkredbeets.png', 'radish', []],
+  ['셀러리', 'Celery_1.jpg', '', ['샐러리']],
+  ['연근', 'Lotus roots (20240716).jpg', '', []],
+  // ---- 추가 20개 ----
+  ['방울토마토', 'Tomates_cerises_Luc_Viatour.jpg', 'tomato', ['체리토마토']],
+  ['단호박', 'Kabocha.jpg', 'pumpkin', []],
+  ['청경채', 'Bok_Choy_(49553125456).jpg', 'baechu', []],
+  ['부추', 'Garlic chives 1.jpg', 'pa', ['정구지']],
+  ['쪽파', 'Scallion.jpg', 'pa', []],
+  ['양송이버섯', 'ChampignonMushroom.jpg', 'mush', ['양송이']],
+  ['팽이버섯', 'Flammulina_velutipes_(Enokitake,_winter_mushroom).jpg', 'mush', ['팽이']],
+  ['느타리버섯', 'Pleurotus_ostreatus_JPG7.jpg', 'mush', ['느타리']],
+  ['숙주나물', 'Mung_bean_sprouts.jpg', 'sprout', ['숙주']],
+  ['케일', 'Boerenkool.jpg', 'leaf', []],
+  ['콜라비', 'Brassica_oleracea_var._gongylodes_(kohlrabi).jpg', 'radish', []],
+  ['래디시', 'Radish_3371103037_4ab07db0bf_o.jpg', 'radish', ['적환무', '빨간무', '레디시']],
+  ['순무', 'Turnip_2622027.jpg', 'radish', []],
+  ['마', 'Dioscorea_polystachya_(batatas).jpg', '', ['산마', '참마']],
+  ['도라지', 'Root of platycodon grandiflorus.jpg', '', []],
+  ['땅콩', 'Peanuts.jpg', 'bean', []],
+  ['풋콩', 'Edamame_by_Zesmerelda_in_Chicago.jpg', 'bean', ['에다마메', '콩']],
+  ['방울양배추', 'Brussels_sprout_closeup.jpg', 'cabbage', ['미니양배추', '브뤼셀싹양배추']],
+  ['근대', 'Chard_(Beta_vulgaris_var_cicla).jpg', 'leaf', []],
+  ['적양배추', 'Brassica_oleracea_var_capitata_Rubyball.jpg', 'cabbage', ['적채', '보라양배추', '자색양배추']],
+].map(([name, file, group, alias]) => ({ name, src: FP(file), group, alias }));
+
+const $ = id => document.getElementById(id);
+let level = 'easy', count = 30;
+let order = [], idx = 0, score = 0, answered = false, wrong = [], skipped = [], hintStep = 0;
+
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const norm = s => s.replace(/\s+/g, '').trim();
+
+function show(id) {
+  ['start', 'quiz', 'result'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  $('quiz').style.display = id === 'quiz' ? 'flex' : '';
+}
+
+// 시작 화면 선택
+document.querySelectorAll('.level').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.level').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); level = b.dataset.level;
+});
+document.querySelectorAll('.counts button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.counts button').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); count = +b.dataset.n;
+});
+
+function begin(list) {
+  order = list; idx = 0; score = 0; wrong = []; skipped = [];
+  // 이번 판 사진 미리 불러오기
+  order.forEach(v => { const i = new Image(); i.src = v.src; });
+  const easy = level === 'easy';
+  $('choices').classList.toggle('hidden', !easy);
+  $('typing').classList.toggle('hidden', easy);
+  $('hintBtn').classList.toggle('hidden', easy);
+  show('quiz'); render();
+}
+
+function updateStatus() {
+  $('status').textContent = `${level === 'easy' ? '🌱 쉬움' : '🌳 고급'} · ${idx + 1} / ${order.length} · ⭐ ${score}`;
+}
+
+function render() {
+  answered = false; hintStep = 0;
+  const q = order[idx];
+  updateStatus();
+  const photo = $('photo');
+  photo.innerHTML = '';
+  const img = new Image();
+  img.alt = '채소 사진';
+  img.onerror = () => { photo.innerHTML = '<div class="err">사진을 불러오지 못했어요 (인터넷 연결 확인)<br>⏭ 건너뛰기를 눌러 주세요</div>'; };
+  img.src = q.src;
+  photo.appendChild(img);
+
+  $('feedback').className = 'feedback'; $('feedback').innerHTML = '';
+  $('skipBtn').disabled = false; $('hintBtn').disabled = false;
+
+  if (level === 'easy') {
+    const pool = VEG.filter(v => v.name !== q.name && (!q.group || v.group !== q.group));
+    const opts = shuffle([q, ...shuffle(pool).slice(0, 3)]);
+    const box = $('choices'); box.innerHTML = '';
+    opts.forEach((o, k) => {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.innerHTML = `<span class="num">${'①②③④'[k]}</span>${o.name}`;
+      b.dataset.name = o.name;
+      b.onclick = () => chooseEasy(b);
+      box.appendChild(b);
+    });
+  } else {
+    const inp = $('answer');
+    inp.value = ''; inp.className = ''; inp.disabled = false; $('checkBtn').disabled = false;
+    $('hint').textContent = '';
+    setTimeout(() => inp.focus(), 50);
+  }
+}
+
+function addNextButton() {
+  const fb = $('feedback');
+  const next = document.createElement('button');
+  next.className = 'btn'; next.textContent = idx + 1 < order.length ? '다음 문제 ▶' : '결과 보기 ▶';
+  next.onclick = nextQ; fb.appendChild(next);
+  $('skipBtn').disabled = true; $('hintBtn').disabled = true;
+  setTimeout(() => next.focus(), 50);
+}
+
+function chooseEasy(btn) {
+  if (answered) return;
+  answered = true;
+  const q = order[idx];
+  const ok = btn.dataset.name === q.name;
+  [...$('choices').children].forEach(b => {
+    b.disabled = true;
+    if (b.dataset.name === q.name) b.classList.add('right');
+  });
+  const fb = $('feedback');
+  if (ok) { score++; fb.className = 'feedback ok'; fb.innerHTML = '⭕ 정답이에요!'; }
+  else { btn.classList.add('wrong'); wrong.push(q); fb.className = 'feedback no'; fb.innerHTML = `❌ 정답은 「${q.name}」`; }
+  updateStatus(); addNextButton();
+}
+
+function checkTyped() {
+  if (answered) return;
+  const q = order[idx];
+  const inp = $('answer');
+  const v = norm(inp.value);
+  if (!v) { inp.focus(); return; }
+  answered = true;
+  const ok = [q.name, ...q.alias].some(a => norm(a) === v);
+  inp.disabled = true; $('checkBtn').disabled = true;
+  const fb = $('feedback');
+  $('hint').textContent = '';
+  if (ok) { score++; inp.className = 'right'; fb.className = 'feedback ok'; fb.innerHTML = `⭕ 정답이에요! 「${q.name}」`; }
+  else { inp.className = 'wrong'; wrong.push(q); fb.className = 'feedback no'; fb.innerHTML = `❌ 정답은 「${q.name}」`; }
+  updateStatus(); addNextButton();
+}
+
+function showHint() {
+  if (answered) return;
+  const name = order[idx].name;
+  hintStep = Math.min(hintStep + 1, name.length);
+  // 1번: 글자 수 + 첫 글자 · 누를 때마다 한 글자씩 더 보여 줌 (마지막 글자는 안 보여 줌)
+  const shown = Math.min(hintStep, Math.max(1, name.length - 1));
+  $('hint').textContent = [...name].map((c, i) => i < shown ? c : '○').join('');
+  $('answer').focus();
+}
+
+function skip() {
+  if (answered) return;
+  answered = true;
+  const q = order[idx];
+  skipped.push(q);
+  [...$('choices').children].forEach(b => b.disabled = true);
+  $('answer').disabled = true; $('checkBtn').disabled = true; $('hint').textContent = '';
+  const fb = $('feedback');
+  fb.className = 'feedback skip'; fb.innerHTML = `⏭ 건너뛰었어요 · 정답은 「${q.name}」`;
+  addNextButton();
+}
+
+function nextQ() {
+  if (!answered) return;
+  idx++;
+  if (idx < order.length) render(); else finish();
+}
+
+function finish() {
+  show('result');
+  $('status').textContent = '';
+  const total = order.length;
+  $('finalScore').textContent = `${score} / ${total}`;
+  $('resultTitle').textContent = score === total ? '모두 맞혔어요! 🎉' : score >= total * 0.7 ? '참 잘했어요! 👏' : '수고했어요! 💪';
+  $('summary').textContent = `맞힘 ${score} · 틀림 ${wrong.length} · 건너뜀 ${skipped.length}`;
+  const again = [...wrong, ...skipped];
+  const m = $('missed'); m.innerHTML = '';
+  $('missedTitle').textContent = again.length ? '다시 한 번 볼까요?' : '';
+  wrong.forEach(v => add(v, '틀림'));
+  skipped.forEach(v => add(v, '건너뜀'));
+  function add(v, tag) {
+    const d = document.createElement('div');
+    d.innerHTML = `<img src="${v.src}" alt=""><div>${v.name}</div><div class="tag">${tag}</div>`;
+    m.appendChild(d);
+  }
+  $('retryBtn').classList.toggle('hidden', !again.length);
+}
+
+$('startBtn').onclick = () => begin(shuffle(VEG).slice(0, Math.min(count, VEG.length)));
+$('retryBtn').onclick = () => begin(shuffle([...wrong, ...skipped]));
+$('againBtn').onclick = () => show('start');
+$('skipBtn').onclick = skip;
+$('hintBtn').onclick = showHint;
+$('checkBtn').onclick = checkTyped;
+$('answer').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); checkTyped(); } });
+document.addEventListener('keydown', e => {
+  if ($('quiz').classList.contains('hidden') || e.isComposing) return;
+  if (level === 'easy' && ['1', '2', '3', '4'].includes(e.key) && !answered) { const b = $('choices').children[+e.key - 1]; if (b) chooseEasy(b); }
+  else if (e.key === 'Enter' && answered && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); nextQ(); }
+});
+</script>
+</body>
+</html>
